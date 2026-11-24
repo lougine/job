@@ -1,0 +1,4 @@
+{
+  "name":"launchpad-api","version":"1.0.0","type":"module","scripts":{"start":"node index.js","dev":"node --watch index.js"},
+  "dependencies":{"cors":"latest","dotenv":"latest","express":"latest","mongoose":"latest","nodemailer":"latest"}
+}
