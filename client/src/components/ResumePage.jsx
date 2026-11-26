@@ -14,7 +14,7 @@ export default function ResumePage({ resume, change, pdf, onSignIn, signedIn }) 
   ));
 
   return <>
-    <div className="eyebrow"><span className="live-dot"/> YOUR STORY, YOUR NEXT STEP</div>
+    <div className="section-label"><span className="label-dot"/> YOUR STORY, YOUR NEXT STEP</div>
     <section className="page-heading"><div><h1>Build a resume <span>that’s yours.</span></h1><p className="subheading">A few guided steps turn your experience into a polished resume.</p></div></section>
     <div className="resume-wizard card-panel">
       <div className="resume-steps" aria-label="Resume progress">{steps.map((label, index) => <div key={label} className={index === step ? 'current' : index < step ? 'complete' : ''}><span>{index < step ? <CircleCheck size={15}/> : index + 1}</span>{label}</div>)}</div>

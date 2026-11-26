@@ -1,9 +1,14 @@
 import { Router } from 'express';
+import { createHash, randomBytes } from 'node:crypto';
 import mongoose from 'mongoose';
+import { OAuth2Client } from 'google-auth-library';
 import User from '../models/User.js';
 import { hashPassword, issueToken, requireAuth, verifyPassword } from '../services/auth.js';
+import { canSendMail, sendPasswordReset } from '../services/mailer.js';
 
 const router = Router();
+const googleClient = new OAuth2Client();
+const publicUser = (user) => ({ id: user.id, name: user.name, email: user.email, role: user.role, company: user.company, title: user.headline, school: user.education, skills: user.skills || [] });
 const requireDatabase = (_req, res, next) => mongoose.connection.readyState === 1
   ? next()
   : res.status(503).json({ error: 'Account services need a MongoDB connection. Set MONGODB_URI and restart the API.' });
@@ -27,6 +32,90 @@ router.post('/login', requireDatabase, async (req, res) => {
     if (!user || !(await verifyPassword(req.body.password, user.passwordHash))) return res.status(401).json({ error: 'Email or password is incorrect.' });
     res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, company: user.company, title: user.headline, school: user.education, skills: user.skills || [] }, token: issueToken(user) });
   } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+router.post('/google', requireDatabase, async (req, res) => {
+  try {
+    const allowedOrigin = new URL(process.env.CLIENT_URL || 'http://localhost:5173').origin;
+    if (req.get('origin') && req.get('origin') !== allowedOrigin) return res.status(403).json({ error: 'Google sign-in must start from Launchpad.' });
+    if (!process.env.GOOGLE_CLIENT_ID) return res.status(503).json({ error: 'Google sign-in is not configured on the server yet.' });
+    const { credential, role = 'candidate', company } = req.body;
+    if (!credential) return res.status(400).json({ error: 'Google did not return a sign-in credential.' });
+    const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: process.env.GOOGLE_CLIENT_ID });
+    const claims = ticket.getPayload();
+    if (!claims?.sub || !claims.email || !claims.email_verified) return res.status(401).json({ error: 'Google could not verify this email address.' });
+
+    let user = await User.findOne({ googleId: claims.sub });
+    if (!user) {
+      const existingEmail = await User.findOne({ email: claims.email.toLowerCase() });
+      const googleAuthoritativeEmail = claims.email.toLowerCase().endsWith('@gmail.com') || Boolean(claims.hd);
+      if (existingEmail && (!googleAuthoritativeEmail || (existingEmail.googleId && existingEmail.googleId !== claims.sub))) {
+        return res.status(409).json({ error: 'An account already uses this email. Sign in with that account first.' });
+      }
+      if (!['candidate', 'employer'].includes(role) || (role === 'employer' && !company?.trim())) {
+        return res.status(400).json({ error: 'Choose a valid account type and enter your company name to create a recruiter account.' });
+      }
+      user = existingEmail || new User({
+          name: claims.name || claims.email.split('@')[0],
+          email: claims.email.toLowerCase(),
+          role,
+          company: role === 'employer' ? company.trim() : undefined,
+        });
+      user.googleId = claims.sub;
+      await user.save();
+    }
+    res.json({ user: publicUser(user), token: issueToken(user) });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ error: 'An account already uses this email. Sign in with that account first.' });
+    res.status(401).json({ error: 'Google sign-in could not be verified. Please try again.' });
+  }
+});
+
+router.post('/forgot-password', requireDatabase, async (req, res) => {
+  const email = (req.body.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
+  if (!canSendMail()) return res.status(503).json({ error: 'Password reset email is not configured yet. Add the SMTP settings and restart the API.' });
+
+  const message = 'If an account with that email exists, a password reset link has been sent.';
+  try {
+    const user = await User.findOne({ email });
+    if (user) {
+      const token = randomBytes(32).toString('hex');
+      user.passwordResetTokenHash = createHash('sha256').update(token).digest('hex');
+      user.passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
+      await user.save();
+      const appUrl = (process.env.APP_URL || process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+      try {
+        await sendPasswordReset(user, `${appUrl}/?reset=${encodeURIComponent(token)}`);
+      } catch (error) {
+        user.passwordResetTokenHash = undefined;
+        user.passwordResetExpiresAt = undefined;
+        await user.save();
+        console.error('Password reset email could not be sent:', error.message);
+      }
+    }
+    res.json({ message });
+  } catch (error) {
+    console.error('Password reset request failed:', error.message);
+    res.json({ message });
+  }
+});
+
+router.post('/reset-password', requireDatabase, async (req, res) => {
+  const { token, password } = req.body;
+  if (!token || !password || password.length < 8) return res.status(400).json({ error: 'Use a valid reset link and a password with at least 8 characters.' });
+  try {
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const user = await User.findOne({ passwordResetTokenHash: tokenHash, passwordResetExpiresAt: { $gt: new Date() } }).select('+passwordResetTokenHash +passwordResetExpiresAt');
+    if (!user) return res.status(400).json({ error: 'This reset link is invalid or expired. Request a new one.' });
+    user.passwordHash = await hashPassword(password);
+    user.passwordResetTokenHash = undefined;
+    user.passwordResetExpiresAt = undefined;
+    await user.save();
+    res.json({ message: 'Your password has been updated. You can now sign in.' });
+  } catch (error) {
+    res.status(400).json({ error: 'Could not reset your password. Please request a new link.' });
+  }
 });
 
 router.get('/:id', requireAuth(), async (req, res) => {

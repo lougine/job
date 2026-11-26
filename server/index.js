@@ -20,7 +20,7 @@ app.use('/api/applications', applicationsRouter);
 app.use((error, _req, res, _next) => res.status(500).json({ error: error.message || 'Server error' }));
 
 const port = Number(process.env.PORT || 4000);
-app.listen(port, () => console.log(`Launchpad API listening on http://localhost:${port}`));
+app.listen(port, () => console.log(`Opportune API listening on http://localhost:${port}`));
 
 if (process.env.MONGODB_URI) {
   mongoose.connect(process.env.MONGODB_URI)

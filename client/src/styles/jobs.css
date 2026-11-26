@@ -1,5 +1,5 @@
 .welcome-row{display:flex;align-items:center;justify-content:space-between;margin:5px 0 26px;min-height:131px}
-.welcome-art{width:178px;height:118px;position:relative;display:grid;place-items:center}
+.job-search-illustration{width:178px;height:118px;position:relative;display:grid;place-items:center}
 .search-panel{height:59px;background:#fff;border:1px solid #e6ebe5;border-radius:10px;display:flex;align-items:center;padding:6px;box-shadow:0 5px 17px #213d2c09}
 .search-input{display:flex;align-items:center;gap:10px;color:#89968e;padding:0 12px;flex:1;min-width:70px}
 .search-input input{border:0;outline:0;width:100%;font-size:12px;color:#394840;background:transparent}
@@ -12,13 +12,8 @@
 .search-button{border:0;background:#27775f;color:#fff;border-radius:7px;height:43px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:700;white-space:nowrap;transition:.15s}
 .search-button:hover,.apply-btn:hover{background:#1f624e;transform:translateY(-1px)}
 .trust-row{display:flex;align-items:center;gap:22px;margin:14px 4px 20px;color:#87928b;font-size:10px}
-.trust-row>span:not(.trust-count){display:flex;align-items:center;gap:5px}
+.trust-row>span{display:flex;align-items:center;gap:5px}
 .trust-row svg{color:#559779}
-.trust-count{margin-left:auto;color:#66776d}
-.stats-strip{height:76px;border:1px solid #e8ede7;border-radius:9px;background:#fff;display:flex;align-items:center;padding:0 16px;margin-bottom:35px}
-.stats-strip>div:not(.stats-note){display:flex;align-items:center;gap:9px;flex:1;border-right:1px solid #edf0ec;padding-left:10px}
-.stats-strip b{display:block;font-size:11px;font-weight:700}
-.stats-strip small{display:block;font-size:9px;color:#959f99;margin-top:4px}
 .filter-button{height:33px;border:1px solid #e6ebe5;background:#fff;border-radius:7px;padding:0 10px;display:flex;align-items:center;gap:7px;font-size:11px;color:#65756c}
 .category-tabs{display:flex;gap:7px;margin-bottom:13px;overflow:auto}
 .category-tabs button{background:transparent;border:1px solid transparent;border-radius:20px;padding:7px 12px;color:#89958e;font-size:10px;white-space:nowrap}

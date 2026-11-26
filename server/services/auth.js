@@ -5,7 +5,7 @@ const scrypt = promisify(scryptCallback);
 if (process.env.NODE_ENV === 'production' && !process.env.AUTH_SECRET) {
   throw new Error('AUTH_SECRET must be set in production.');
 }
-const key = process.env.AUTH_SECRET || 'launchpad-development-secret-change-me';
+const key = process.env.AUTH_SECRET || 'Opportune-development-secret-change-me';
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
 export async function hashPassword(password) {

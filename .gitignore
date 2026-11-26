@@ -1,0 +1,6 @@
+.Opportune-data/
+node_modules/
+dist/
+server/.env
+client/.env
+
