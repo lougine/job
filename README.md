@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Opportune — early-career jobs & resumes
 
 Opportune is a React job board for fresh graduates with employer job posting, candidate applications, a live resume builder, and application tracking. The Express API uses MongoDB via Mongoose and sends employer notifications through Nodemailer when SMTP is configured.
@@ -38,4 +39,6 @@ Opportune is a React job board for fresh graduates with employer job posting, ca
 - `PATCH /api/applications/:id` — update application status
 
 When MongoDB is configured, accounts, jobs, and applications are stored through the API. Sign-up and sign-in issue signed session tokens. Applying requires a candidate account; posting jobs and reviewing applications requires an employer account. The interface also keeps sample opportunities available if the API is offline; those sample-only actions are held in memory.
+=======
+>>>>>>> 33e02666ef20001c6a8f0c0916f5ab5b54da04c1
 
