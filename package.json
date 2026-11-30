@@ -1,3 +1,9 @@
 {
-  "name":"Opportune-fullstack","private":true,"scripts":{"dev":"npm --prefix client run dev","api":"npm --prefix server run dev","install:all":"npm install --prefix client && npm install --prefix server"}
+  "name": "Opportune-fullstack",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix client run dev",
+    "api": "npm --prefix server run dev",
+    "install:all": "npm install --prefix client && npm install --prefix server"
+  }
 }

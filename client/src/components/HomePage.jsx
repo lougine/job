@@ -1,60 +1,171 @@
-import { useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUpRight, BriefcaseBusiness, FileText, Search, ShieldCheck } from 'lucide-react';
-import '../styles/home.css';
+import { useState } from "react";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  BriefcaseBusiness,
+  Check,
+  Clock3,
+  MapPin,
+  Search,
+  ShieldCheck,
+} from "lucide-react";
+import "../styles/home.css";
 
-export default function HomePage({ onFindJobs, onBuildResume, openJobCount = 0 }) {
-  const [search, setSearch] = useState('');
-
-  function submitSearch(event) {
-    event.preventDefault();
-    onFindJobs(search.trim());
+export default function HomePage({
+  onFindJobs,
+  onGetStarted,
+  latestJobs = [],
+}) {
+  const [search, setSearch] = useState("");
+  function scrollToApplications() {
+    document
+      .querySelector(".home-tracking")
+      ?.scrollIntoView({ behavior: "smooth" });
   }
 
-  return <div className="public-home">
-    <section className="home-hero">
-      <div className="home-copy">
-        <div className="section-label"><span className="label-dot"/> YOUR NEXT CHAPTER STARTS HERE</div>
-        <h1>Find the right job <span>in Egypt.</span></h1>
-        <p>Searching for your first role or a fresh start? Find opportunities that fit your skills and education.</p>
+  return (
+    <div className="public-home">
+      <section className="home-hero">
+        <div className="home-copy">
+          <h1>
+            Find the right job <span>in Egypt</span>
+          </h1>
+          <p>
+            Searching for your first role or a fresh start? Find opportunities
+            that fit your skills and education.
+          </p>
+          <form
+            className="home-search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              onFindJobs(search.trim());
+            }}
+          >
+            <label className="home-search-input">
+              <Search size={22} />
+              <input
+                aria-label="Search jobs"
+                placeholder="Search jobs, skills, or companies"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            <span className="home-job-count">Search verified listings</span>
+            <button type="submit">
+              Search jobs <ArrowUpRight size={18} />
+            </button> 
+          </form>
+        </div>
+        <button
+          className="home-scroll-link"
+          onClick={scrollToApplications}
+          aria-label="Scroll to application tracking"
+        >
+          <ArrowDown size={21} />
+        </button>
+      </section>
 
-        <form className="home-search" onSubmit={submitSearch}>
-          <label className="home-search-input">
-            <Search size={22}/>
-            <input aria-label="Search jobs" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search jobs, skills, or companies"/>
-          </label>
-          <span className="home-job-count">{openJobCount} early-career roles</span>
-          <button type="submit">Search jobs <ArrowUpRight size={18}/></button>
-          <div className="home-search-note"><span><ShieldCheck size={15}/> Built for new graduates</span><span>Clear salary and work-style details</span></div>
-        </form>
-      </div>
-      <button className="home-scroll-link" onClick={() => document.querySelector('.home-steps')?.scrollIntoView({ behavior: 'smooth' })} aria-label="Scroll to see how Launchpad helps"><ArrowDown size={21}/></button>
-    </section>
+      <section className="home-tracking">
+        <div className="home-tracking-inner">
+          <div className="home-tracking-copy">
+            <h2>Track your application, the easy way.</h2>
+            <p>
+              Follow your applications from the moment you apply. See status
+              updates from employers and keep your job search moving forward.
+            </p>
+            <button className="home-primary-button" onClick={onGetStarted}>
+              Get started now <ArrowRight size={17} />
+            </button>
+          </div>
 
-    <section className="home-steps">
-      <div className="home-section-heading">
-        <div className="section-label subdued">A CLEARER WAY TO GET STARTED</div>
-        <h2>Take your next step <span>with confidence.</span></h2>
-      </div>
-      <div className="home-step-grid">
-        <button className="home-step" onClick={() => onFindJobs('')}>
-          <span className="step-icon mint-bg"><BriefcaseBusiness size={19}/></span>
-          <b>Find work that fits</b>
-          <p>Explore entry-level opportunities matched to your skills and education.</p>
-          <span className="step-link">Browse jobs <ArrowRight size={14}/></span>
-        </button>
-        <button className="home-step" onClick={onBuildResume}>
-          <span className="step-icon lilac-bg"><FileText size={19}/></span>
-          <b>Build a polished resume</b>
-          <p>Turn your studies, projects, and experience into a resume you can share.</p>
-          <span className="step-link">Build my resume <ArrowRight size={14}/></span>
-        </button>
-        <button className="home-step" onClick={() => onFindJobs('')}>
-          <span className="step-icon peach-bg"><ArrowUpRight size={19}/></span>
-          <b>Apply and track progress</b>
-          <p>Keep applications and employer updates together in one place.</p>
-          <span className="step-link">Get started <ArrowRight size={14}/></span>
-        </button>
-      </div>
-    </section>
-  </div>;
+          <div
+            className="tracking-illustration"
+            aria-label="Application tracker preview"
+          >
+            <div className="tracking-card">
+              <div className="tracking-card-top">
+                <span className="tracking-card-icon">
+                  <BriefcaseBusiness size={17} />
+                </span>
+              </div>
+              <b className="tracking-job-title">
+                {latestJobs[0]?.title || "Your next opportunity"}
+              </b>
+              <span className="tracking-company">
+                {latestJobs[0]?.company || "Your application tracker"}
+                {latestJobs[0]?.location ? ` · ${latestJobs[0].location}` : ""}
+              </span>
+              <ol className="tracking-timeline">
+                <li className="complete">
+                  <span className="timeline-dot">
+                    <Check size={11} />
+                  </span>
+                  <span>Application sent</span>
+                  <small>Applied</small>
+                </li>
+                <li className="current">
+                  <span className="timeline-dot" />
+                  <span>Employer review</span>
+                  <small>Next</small>
+                </li>
+                <li>
+                  <span className="timeline-dot" />
+                  <span>Interview</span>
+                </li>
+                <li>
+                  <span className="timeline-dot" />
+                  <span>Decision</span>
+                </li>
+              </ol>
+              <button className="tracking-view-button" onClick={onGetStarted}>
+                View your applications
+              </button>
+            </div>
+            <span className="tracking-orbit orbit-one" />
+            <span className="tracking-orbit orbit-two" />
+          </div>
+        </div>
+      </section>
+
+      <section className="home-latest-jobs">
+        <div className="latest-jobs-heading">
+          <div>
+            <div className="home-eyebrow">FRESH OPPORTUNITIES</div>
+            <h2>Latest jobs</h2>
+          </div>
+          <button onClick={() => onFindJobs("")}>
+            Browse all jobs <ArrowRight size={16} />
+          </button>
+        </div>
+        {latestJobs.length ? (
+          <div className="latest-jobs-grid">
+            {latestJobs.slice(0, 4).map((job) => (
+              <button
+                className="latest-job-card"
+                key={job.id || job._id || job.title}
+                onClick={() => onFindJobs(job.title)}
+              >
+                <span className="latest-job-company">{job.company}</span>
+                <b>{job.title}</b>
+                <span className="latest-job-location">
+                  <MapPin size={13} /> {job.location}
+                </span>
+                <span className="latest-job-footer">
+                  <span>{job.salary}</span>
+                  <span>
+                    <Clock3 size={12} /> {job.time}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="latest-jobs-empty">
+            New opportunities will appear here soon.
+          </div>
+        )}
+      </section>
+    </div>
+  );
 }

@@ -1,60 +1,1395 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { createRoot } from 'react-dom/client';
-import { Search, MapPin, BriefcaseBusiness, Sparkles, ArrowUpRight, Bookmark, SlidersHorizontal, ChevronDown, Plus, Bell, LayoutDashboard, FileText, Building2, Users, Clock3, CheckCircle2, X, Menu, Mail, ChevronRight, TrendingUp, Send, CircleCheck, CircleDollarSign, Globe2, GraduationCap, BookmarkCheck, ArrowRight, ShieldCheck, Zap } from 'lucide-react';
-import { initialJobs, categories, fromApiJob, meetsMinimumSalary } from './data/jobs.js';
-import { createResumePdf } from './utils/createResumePdf.js';
-import { recommendJobs } from './utils/recommendJobs.js';
-import ResumePage from './components/ResumePage.jsx';
-import AuthModal from './components/AuthModal.jsx';
-import HomePage from './components/HomePage.jsx';
-import AboutPage from './components/AboutPage.jsx';
-import siteLogo from './assets/logo.png';
-import './styles/app.css';
+import { useState, useMemo, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Search,
+  MapPin,
+  BriefcaseBusiness,
+  ArrowUpRight,
+  ChevronDown,
+  Plus,
+  LayoutDashboard,
+  FileText,
+  CheckCircle2,
+  X,
+  Menu,
+  Send,
+  CircleCheck,
+  CircleDollarSign,
+  Globe2,
+  ArrowRight,
+  Upload,
+} from "lucide-react";
+import { initialJobs, fromApiJob } from "./data/jobs.js";
+import FindJobsPage from "./components/FindJobsPage.jsx";
+import ApplicationsPage from "./components/ApplicationsPage.jsx";
+import HiringDashboardPage from "./components/HiringDashboardPage.jsx";
+import { emptyJobFilters, matchesJobFilters } from "./utils/jobFilters.js";
+import { createResumePdf } from "./utils/createResumePdf.js";
+import { recommendJobs } from "./utils/recommendJobs.js";
+import ResumePage from "./components/ResumePage.jsx";
+import AuthModal from "./components/AuthModal.jsx";
+import HomePage from "./components/HomePage.jsx";
+import AccountModal from "./components/AccountModal.jsx";
+import { emptyResume, hasSavedResume, isResumeReady } from "./utils/resume.js";
+import siteLogo from "./assets/logo.png";
+import "./styles/app.css";
+import "./styles/application-upload.css";
 
-const API='http://localhost:4000/api';
-const egyptCities=['Cairo','Giza','Alexandria','New Cairo','Mansoura','Tanta','Aswan','Assiut','Luxor','Port Said','Suez'];
-function App(){
- const resetToken=new URLSearchParams(window.location.search).get('reset')||'';
- const [tab,setTab]=useState('Home'), [category,setCategory]=useState('All jobs'), [query,setQuery]=useState(''), [loc,setLoc]=useState(''), [workplace,setWorkplace]=useState('Any workplace'), [type,setType]=useState('Any type'), [salaryMin,setSalaryMin]=useState(''), [saved,setSaved]=useState([2]), [selected,setSelected]=useState(null), [modal,setModal]=useState(resetToken?'auth':''), [jobs,setJobs]=useState(initialJobs), [applications,setApplications]=useState([]), [employerApps,setEmployerApps]=useState([]), [toast,setToast]=useState(''), [mobile,setMobile]=useState(false);
- const [profile,setProfile]=useState(()=>{try{if(!localStorage.getItem('Opportune-token'))return {name:'',email:'',role:'candidate',skills:''};return JSON.parse(localStorage.getItem('Opportune-profile'))||{name:'',email:'',role:'candidate',skills:''}}catch{return {name:'',email:'',role:'candidate',skills:''}}});
- const [authMode,setAuthMode]=useState(resetToken?'reset':'login');
- const [draft,setDraft]=useState({title:'',company:'',location:'Cairo',workplace:'Hybrid',type:'Full-time',salary:'',desc:''});
- const [resume,setResume]=useState(()=>{const initial={name:'Alex Morgan',title:'Junior Frontend Developer',email:'alex.morgan@email.com',phone:'+20 100 555 0142',location:'Cairo, Egypt',summary:'Curious computer science graduate who loves turning thoughtful designs into fast, accessible web experiences.',education:'B.Sc. Computer Science · Cairo University · 2024',experience:'Frontend Intern · Pixel Studio · 2024\nBuilt responsive React pages and improved load speed by 30%.',skills:'React, JavaScript, HTML & CSS, Git, Figma'};try{return {...initial,...JSON.parse(localStorage.getItem('Opportune-resume')||'{}')}}catch{return initial}});
- useEffect(()=>{fetch(`${API}/jobs`).then(r=>r.ok?r.json():[]).then(rows=>{if(rows.length)setJobs(rows.map(fromApiJob))}).catch(()=>{});},[]);
- useEffect(()=>{if(profile._id&&profile.role==='candidate')fetch(`${API}/applications`,{headers:{'Authorization':`Bearer ${localStorage.getItem('Opportune-token')}`}}).then(r=>r.ok?r.json():[]).then(rows=>setApplications(rows.map(a=>({jobId:a.job?._id,title:a.job?.title||'Job',company:a.job?.company||'',status:({submitted:'Application sent',reviewing:'In review',interview:'Interview',rejected:'Declined',accepted:'Accepted'})[a.status]||a.status,date:new Date(a.createdAt).toLocaleDateString()})))).catch(()=>{});},[profile._id,profile.role]);
- useEffect(()=>{if(profile._id&&profile.role==='employer')fetch(API+'/applications',{headers:{'Authorization':`Bearer ${localStorage.getItem('Opportune-token')}`}}).then(r=>r.ok?r.json():[]).then(setEmployerApps).catch(()=>{});},[profile._id,profile.role]);
- useEffect(()=>{try{localStorage.setItem('Opportune-resume',JSON.stringify(resume))}catch{}},[resume]);
- const recommendedJobs=useMemo(()=>profile.role==='employer'?jobs:recommendJobs(jobs,resume,profile),[jobs,resume,profile]);
- const filtered=useMemo(()=>recommendedJobs.filter(j=>(category==='All jobs'||j.title.toLowerCase().includes(category.split(' ')[0].toLowerCase())||category==='Technology'&&['Frontend','Backend','Engineer'].some(x=>j.title.includes(x))||category==='Data & Analytics'&&j.title.includes('Data'))&&(!query||`${j.title} ${j.company} ${j.desc}`.toLowerCase().includes(query.toLowerCase()))&&(!loc||j.location.toLowerCase().includes(loc.toLowerCase()))&&(workplace==='Any workplace'||j.workplace===workplace)&&(type==='Any type'||j.type===type)&&meetsMinimumSalary(j.salary,salaryMin)),[recommendedJobs,category,query,loc,workplace,type,salaryMin]);
- const notify=(msg)=>{setToast(msg);setTimeout(()=>setToast(''),2800)};
- const openAuth=(mode='login')=>{setAuthMode(mode);setModal('auth')};
- function completeAuthentication(data,message){const next={...data.user,_id:data.user.id,skills:Array.isArray(data.user.skills)?data.user.skills.join(', '):data.user.skills||''};localStorage.setItem('Opportune-token',data.token);localStorage.setItem('Opportune-profile',JSON.stringify(next));setProfile(next);setModal('');notify(message);}
- async function authenticate(form){const endpoint=form.mode==='signup'?'/users/register':'/users/login';const response=await fetch(API+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(form)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not authenticate');completeAuthentication(data,form.mode==='signup'?'Account created. Welcome to Opportune!':'You are signed in.');}
- async function googleAuthenticate(credential,details){const response=await fetch(API+'/users/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential,...details})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not sign in with Google');completeAuthentication(data,'You are signed in with Google.');}
- async function requestPasswordReset(email){const response=await fetch(API+'/users/forgot-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not send a reset link');return data;}
- async function resetPassword(token,password){const response=await fetch(API+'/users/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,password})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not reset your password');window.history.replaceState({},'',window.location.pathname);setModal('');setAuthMode('login');notify(data.message||'Your password has been updated.');}
- async function apply(job){if(!localStorage.getItem('Opportune-token')){openAuth('login');setSelected(null);return}if(profile.role!=='candidate'){notify('Sign in with a candidate account to apply');setSelected(null);return}if(applications.some(a=>a.jobId===job.id)){notify('You already applied to this role');setSelected(null);return}try{if(job._id){const response=await fetch(`${API}/applications`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${localStorage.getItem('Opportune-token')}`},body:JSON.stringify({job:job._id,resumeSnapshot:resume})});const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not submit application')}setApplications([{jobId:job.id,title:job.title,company:job.company,status:'Application sent',date:'Just now'},...applications]);notify('Application sent! Good luck 🎉')}catch(e){notify(e.message||'Could not reach the application service')}setSelected(null)}
- async function publish(e){e.preventDefault();if(!localStorage.getItem('Opportune-token')){openAuth('login');return}if(profile.role!=='employer'){notify('Sign in with an employer account to post a job');return}const payload={title:draft.title,company:profile.company||draft.company,location:draft.location,workplace:draft.workplace,type:draft.type,salary:draft.salary,description:draft.desc};try{const response=await fetch(`${API}/jobs`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${localStorage.getItem('Opportune-token')}`},body:JSON.stringify(payload)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not publish this job');setJobs(prev=>[fromApiJob(result),...prev]);setModal('');setDraft({title:'',company:'',location:'Cairo',workplace:'Hybrid',type:'Full-time',salary:'',desc:''});notify('Your job is live!')}catch(error){notify(error.message||'Could not publish this job')}}
- async function changeAppStatus(id,status){try{const r=await fetch(API+'/applications/'+id,{method:'PATCH',headers:{'Content-Type':'application/json','Authorization':`Bearer ${localStorage.getItem('Opportune-token')}`},body:JSON.stringify({status})});if(!r.ok)throw new Error();setEmployerApps(prev=>prev.map(a=>a._id===id?{...a,status}:a));notify('Applicant status updated')}catch{notify('Could not update the application')}}
- function pdf(template){createResumePdf(resume,template);notify('Resume PDF downloaded')}
- function logout(){localStorage.removeItem('Opportune-token');localStorage.removeItem('Opportune-profile');setProfile({name:'',email:'',role:'candidate',skills:''});setApplications([]);setEmployerApps([]);notify('You are signed out')}
- const change=(key,value)=>setResume({...resume,[key]:value});
- return <div className={`app-shell ${tab==='Home'?'public-page':''}`}><aside className={`sidebar ${mobile?'show':''}`}><a className="brand" onClick={()=>setTab('Home')}><img className="brand-logo" src={siteLogo} alt="Opportune — Rise. Achieve. Succeed."/></a><button className={`nav-item ${tab==='Home'?'active':''}`} onClick={()=>{setTab('Home');setMobile(false)}}>Home</button><button className={`nav-item ${tab==='Find a job'?'active':''}`} onClick={()=>{setTab('Find a job');setMobile(false)}}><Search size={17}/> Find a job</button><button className={`nav-item ${tab==='About us'?'active':''}`} onClick={()=>{setTab('About us');setMobile(false)}}>About us</button>{!profile._id&&<button className="nav-item company-nav" onClick={()=>openAuth('signup')}>For companies</button>}{profile._id&&profile.role==='candidate'&&<><button className={`nav-item ${tab==='Applications'?'active':''}`} onClick={()=>{setTab('Applications');setMobile(false)}}><Send size={17}/> My applications <span className="nav-count">{applications.length}</span></button><button className={`nav-item ${tab==='My resume'?'active':''}`} onClick={()=>{setTab('My resume');setMobile(false)}}><FileText size={17}/> My resume</button></>}{profile._id&&profile.role==='employer'&&<><button className={`nav-item ${tab==='Hiring dashboard'?'active':''}`} onClick={()=>{setTab('Hiring dashboard');setMobile(false)}}><LayoutDashboard size={17}/> Hiring dashboard</button><button className="nav-item" onClick={()=>{setModal('post');setMobile(false)}}><Plus size={17}/> Post a job</button></>}<div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><Sparkles size={16}/></div><b>{profile.role==='employer'?'Find your next great hire.':'Your first job is closer.'}</b><p>{profile.role==='employer'?'Post a role and meet your next teammate.':'Build a resume that reflects your strengths.'}</p><button onClick={()=>profile.role==='employer'?setModal('post'):setTab('My resume')}>{profile.role==='employer'?'Post a job':'Build your resume'} <ArrowRight size={14}/></button></div></div></aside><main className="main-area"><header className="topbar"><button className="mobile-menu" onClick={()=>setMobile(!mobile)}><Menu/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <b>{tab}</b></div><div className="top-actions">{profile._id&&<><button className="icon-button notification" aria-label="Notifications" onClick={()=>notify('You’re all caught up!')}><Bell size={18}/><i/></button><div className="top-separator"/></>}<button className="top-user" aria-label={profile._id?'Sign out':'Sign in'} onClick={()=>profile._id?logout():openAuth('login')}>{profile._id?<><div className="avatar small">{(profile.name||'U').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase()}</div><span>{profile.name}</span><ChevronDown size={15}/></>:'Sign in'}</button>{!profile._id&&<button className="get-started-button" onClick={()=>openAuth('signup')}>Get started</button>}</div></header><div className="content">
- {tab==='Home'&&<HomePage openJobCount={recommendedJobs.length} onFindJobs={(term='')=>{setQuery(term);setTab('Find a job');setMobile(false)}} onBuildResume={()=>profile._id?setTab('My resume'):openAuth('login')}/>} {tab==='About us'&&<AboutPage onFindJobs={()=>setTab('Find a job')}/>} {tab==='Find a job'&&<><section className="welcome-row"><div><div className="section-label"><span className="label-dot"/> YOUR NEXT CHAPTER STARTS HERE</div><h1>Find work that <span>feels right.</span></h1><p className="subheading">Real opportunities for your first big step.</p></div><div className="job-search-illustration"><div className="job-search-sun"/><div className="job-search-icon-badge"><img src={siteLogo} alt="Opportune"/></div><div className="job-search-decoration">✳</div></div></section><section className="search-panel"><div className="search-input"><Search size={19}/><input aria-label="Search jobs" placeholder="Job title, skill, or company" value={query} onChange={e=>setQuery(e.target.value)}/><kbd>⌘ K</kbd></div><div className="search-divider"/><label className="type-select city-select"><MapPin size={18}/><select aria-label="City" value={loc} onChange={e=>setLoc(e.target.value)}><option value="">Any city</option>{egyptCities.map(city=><option key={city} value={city}>{city}</option>)}<option value="Remote">Remote</option></select></label><label className="type-select workplace-select"><Globe2 size={17}/><select aria-label="Workplace type" value={workplace} onChange={e=>setWorkplace(e.target.value)}><option>Any workplace</option><option>Remote</option><option>On-site</option><option>Hybrid</option></select></label><label className="type-select"><BriefcaseBusiness size={18}/><select aria-label="Job type" value={type} onChange={e=>setType(e.target.value)}><option>Any type</option><option>Full-time</option><option>Part-time</option><option>Internship</option></select></label><label className="type-select salary-filter"><CircleDollarSign size={17}/><select aria-label="Minimum monthly salary in Egyptian pounds" value={salaryMin} onChange={e=>setSalaryMin(e.target.value)}><option value="">Any salary</option><option value="7000">EGP 7,000+</option><option value="10000">EGP 10,000+</option><option value="15000">EGP 15,000+</option><option value="20000">EGP 20,000+</option><option value="30000">EGP 30,000+</option><option value="50000">EGP 50,000+</option></select></label><button className="search-button" onClick={()=>document.querySelector('.jobs-section')?.scrollIntoView({behavior:'smooth'})}>Find jobs <ArrowUpRight size={17}/></button></section><div className="trust-row"><span><ShieldCheck size={15}/> Every listing is verified</span><span><Zap size={15}/> Apply in one click</span><span><CircleDollarSign size={15}/> Salary up front</span></div><section className="jobs-section"><div className="section-heading"><div><div className="section-label subdued">A GOOD PLACE TO START</div><h2>{profile.role==='employer'?<>Open roles <span>in the marketplace</span></>:<>Roles that fit <span>your background</span></>}</h2></div><button className="filter-button"><SlidersHorizontal size={16}/> Filters <span className="filter-count">{(loc?1:0)+(workplace!=='Any workplace'?1:0)+(type!=='Any type'?1:0)+(salaryMin?1:0)}</span></button></div><div className="category-tabs">{categories.map(c=><button key={c} onClick={()=>setCategory(c)} className={category===c?'chosen':''}>{c}</button>)}</div><div className="job-list">{filtered.length?filtered.map(j=><article className="job-card" key={j.id}><div className={`company-logo ${j.tone}`}>{j.logo}</div><div className="job-main"><div className="job-title-row"><h3 onClick={()=>setSelected(j)}>{j.title}</h3>{profile._id&&profile.role==='candidate'&&j.matched&&(j.tag==='Featured'?<span className="tag featured">✦ Featured</span>:j.tag==='Great match'?<span className="tag match">✦ For you</span>:null)}{profile._id&&profile.role==='candidate'&&j.matched&&j.matchScore>0&&<span className="tag match">✦ Matches your resume</span>}</div><div className="company-name">{j.company} <span className="verified">✓</span><span className="dot-sep">·</span> <MapPin size={13}/>{j.location}</div><div className="job-meta"><span><BriefcaseBusiness size={13}/>{j.type}</span><span><Globe2 size={13}/>{j.workplace||'Hybrid'}</span><span className="salary"><CircleDollarSign size={14}/>{j.salary}</span><span><GraduationCap size={14}/>{j.level}</span></div></div><div className="job-aside"><span className="time-label"><Clock3 size={12}/>{j.time}</span><div className="job-actions"><button className={`save-btn ${saved.includes(j.id)?'saved':''}`} title="Save job" onClick={()=>setSaved(saved.includes(j.id)?saved.filter(x=>x!==j.id):[...saved,j.id])}>{saved.includes(j.id)?<BookmarkCheck size={16}/>:<Bookmark size={16}/>}</button><button className="apply-btn" onClick={()=>apply(j)}>Quick apply <ArrowUpRight size={14}/></button></div></div></article>):<div className="empty-state">No jobs found. Try a different search.</div>}</div><div className="jobs-footer">Showing <b>{filtered.length}</b> of <b>{recommendedJobs.length}</b> recommended roles <button onClick={()=>{setQuery('');setLoc('');setWorkplace('Any workplace');setType('Any type');setSalaryMin('');setCategory('All jobs')}}>Clear filters <X size={13}/></button></div></section><section className="bottom-cta"><div className="cta-icon"><FileText size={19}/></div><div><b>A resume that sounds like you.</b><p>Build a polished resume in minutes. No design skills needed.</p></div><button onClick={()=>profile._id?setTab('My resume'):openAuth('login')}>Make my resume <ArrowUpRight size={15}/></button></section></>}
- {tab==='My resume'&&<ResumePage resume={resume} change={change} pdf={pdf} onSignIn={()=>openAuth('login')} signedIn={!!localStorage.getItem('Opportune-token')}/>}{tab==='Applications'&&<><div className="section-label"><span className="label-dot"/> YOUR NEXT STEP, IN VIEW</div><div className="page-heading"><div><h1>Your applications<span>.</span></h1><p className="subheading">You took the first step. We’re rooting for you.</p></div><span className="dashboard-date"><Clock3 size={14}/> Updated just now</span></div><div className="summary-cards"><div><small>APPLICATIONS SENT</small><b>{applications.length}</b><span><Send size={15}/> Your effort adds up</span></div><div><small>IN REVIEW</small><b>{applications.filter(a=>a.status==='In review').length}</b><span><EyeIcon/> Companies have your details</span></div><div><small>REPLIES</small><b>0</b><span><Mail size={15}/> Good things take time</span></div></div><div className="card-panel application-panel"><div className="panel-heading"><div className="panel-icon mint-bg"><Send size={18}/></div><div><b>Application tracker</b><small>Every step in one place</small></div></div>{applications.length?applications.map(a=><div className="application-row" key={a.jobId}><div className="company-logo tiny">{jobs.find(j=>j.id===a.jobId)?.logo||'J'}</div><div className="application-job"><b>{a.title}</b><small>{a.company} · Applied {a.date}</small></div><span className="application-status"><i/>{a.status}</span><button className="icon-button" onClick={()=>setSelected(jobs.find(j=>j.id===a.jobId))}><ArrowUpRight size={16}/></button></div>):<div className="empty-apps"><div className="empty-illustration"><Send size={27}/></div><b>Your next chapter starts with one application.</b><p>Apply in a click and follow every update from here.</p><label className="salary-select"><CircleDollarSign size={17}/><input aria-label="Minimum monthly salary" type="number" min="0" placeholder="Min salary" value={salaryMin} onChange={e=>setSalaryMin(e.target.value)}/></label><button className="search-button" onClick={()=>setTab('Find a job')}>Explore open roles <ArrowRight size={16}/></button></div>}</div></>}
- {tab==='Hiring dashboard'&&<><div className="section-label"><span className="label-dot"/> YOUR TEAM, YOUR NEXT GREAT HIRE</div><div className="page-heading"><div><h1>Good people are <span>out there.</span></h1><p className="subheading">Find fresh talent ready to make an impact.</p></div><label className="salary-select"><CircleDollarSign size={17}/><input aria-label="Minimum monthly salary" type="number" min="0" placeholder="Min salary" value={salaryMin} onChange={e=>setSalaryMin(e.target.value)}/></label><button className="search-button" onClick={()=>setModal('post')}><Plus size={16}/> Post a job</button></div><div className="summary-cards"><div><small>OPEN ROLES</small><b>{jobs.length}</b><span><BriefcaseBusiness size={15}/> Across your workspace</span></div><div><small>TOTAL APPLICANTS</small><b>{applications.length}</b><span><Users size={15}/> Growing every day</span></div><div><small>NEW THIS WEEK</small><b>{applications.length}</b><span><TrendingUp size={15}/> Keep the momentum</span></div></div><div className="card-panel employer-panel"><div className="panel-heading"><div className="panel-icon peach-bg"><Building2 size={18}/></div><div><b>Your job listings</b><small>Manage roles and find your next teammate</small></div><button className="subtle-action" onClick={()=>setModal('post')}><Plus size={15}/> New listing</button></div>{jobs.slice(0,5).map(j=><div className="employer-row" key={j.id}><div className={`company-logo tiny ${j.tone}`}>{j.logo}</div><div className="application-job"><b>{j.title}</b><small>{j.company} · {j.location}</small></div><span className="listing-live"><i/> Live</span><span className="applicant-count">{applications.filter(a=>a.jobId===j.id).length} applicants</span><button className="icon-button" onClick={()=>setSelected(j)}><ArrowUpRight size={16}/></button></div>)}</div><div className="card-panel employer-panel applicant-panel"><div className="panel-heading"><div className="panel-icon lilac-bg"><Users size={18}/></div><div><b>Applicants to review</b><small>Update each candidate as you move forward</small></div><span className="nav-count">{employerApps.length}</span></div>{employerApps.length?employerApps.map(a=><div className="employer-row" key={a._id}><div className="avatar">{a.candidate?.name?.split(' ').map(x=>x[0]).join('').slice(0,2)||'?'}</div><div className="application-job"><b>{a.candidate?.name||'Candidate'} · {a.job?.title||'Role'}</b><small>{a.candidate?.email||'Email unavailable'} · Applied {new Date(a.createdAt).toLocaleDateString()}</small></div><select className="status-select" value={a.status} onChange={e=>changeAppStatus(a._id,e.target.value)}><option value="submitted">New</option><option value="reviewing">In review</option><option value="interview">Interview</option><option value="accepted">Accepted</option><option value="rejected">Declined</option></select></div>):<div className="empty-state">New applications will appear here for your posted roles.</div>}</div><div className="bottom-cta employer-cta"><div className="cta-icon"><Users size={19}/></div><div><b>Better hiring starts with a clear role.</b><p>Write an honest job description. The right people will find you.</p></div><button onClick={()=>setModal('post')}>Post a role <ArrowUpRight size={15}/></button></div></>}
- </div><footer className="footer"><span className="footer-brand"><img className="footer-logo" src={siteLogo} alt="Opportune — Rise. Achieve. Succeed."/><span>© 2026 Opportune<span className="brand-dot">.</span> Made for the next generation.</span></span><span>Made with care <span className="heart">♥</span> for fresh starts</span></footer></main>
- {selected&&<div className="modal-backdrop" onClick={()=>setSelected(null)}><div className="job-detail modal-card" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setSelected(null)}><X size={19}/></button><div className={`company-logo large ${selected.tone}`}>{selected.logo}</div><div className="detail-company">{selected.company} <span className="verified">✓</span></div><h2>{selected.title}</h2><div className="detail-meta"><span><MapPin size={15}/>{selected.location}</span><span><BriefcaseBusiness size={15}/>{selected.type}</span><span><Globe2 size={15}/>{selected.workplace||'Hybrid'}</span><span><CircleDollarSign size={15}/>{selected.salary}</span></div><span className="tag match">{selected.level}</span><h3>The opportunity</h3><p>{selected.desc}</p><div className="detail-perks"><span><CheckCircle2 size={15}/> Entry-level friendly</span><span><CheckCircle2 size={15}/> Verified employer</span></div><button className="search-button full" onClick={()=>apply(selected)}>Quick apply <ArrowUpRight size={17}/></button><small className="detail-footnote">Your resume will be shared with {selected.company}.</small></div></div>}
- {modal==='post'&&<div className="modal-backdrop" onClick={()=>setModal('')}><form className="modal-card post-modal" onSubmit={publish} onClick={e=>e.stopPropagation()}><button type="button" className="modal-close" onClick={()=>setModal('')}><X size={19}/></button><div className="section-label"><span className="label-dot"/> FIND YOUR NEXT GREAT FIT</div><h2>Post a new role</h2><p>Be clear and honest. The right person is looking.</p><label className="form-label">Job title<input required placeholder="e.g. Junior Product Designer" value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label><div className="form-row"><label className="form-label">Company<input required placeholder="Company name" value={draft.company} onChange={e=>setDraft({...draft,company:e.target.value})}/></label><label className="form-label">City<select required value={draft.location} onChange={e=>setDraft({...draft,location:e.target.value})}>{egyptCities.map(city=><option key={city}>{city}</option>)}<option value="Remote">Remote / anywhere</option></select></label></div><div className="form-row"><label className="form-label">Workplace<select required value={draft.workplace} onChange={e=>setDraft({...draft,workplace:e.target.value})}><option>Remote</option><option>On-site</option><option>Hybrid</option></select></label><label className="form-label">Job type<select value={draft.type} onChange={e=>setDraft({...draft,type:e.target.value})}><option>Full-time</option><option>Part-time</option><option>Internship</option></select></label><label className="form-label">Salary range<input required placeholder="e.g. EGP 18k – 26k" value={draft.salary} onChange={e=>setDraft({...draft,salary:e.target.value})}/></label></div><label className="form-label">About the role<textarea required rows="4" placeholder="What will this person work on? What could they learn?" value={draft.desc} onChange={e=>setDraft({...draft,desc:e.target.value})}/></label><button className="search-button full" type="submit">Publish job <ArrowUpRight size={16}/></button></form></div>}
- {modal==='auth'&&<AuthModal key={authMode} initialMode={authMode} resetToken={resetToken} onClose={()=>setModal('')} onAuthenticate={authenticate} onGoogleAuthenticate={googleAuthenticate} onForgotPassword={requestPasswordReset} onResetPassword={resetPassword}/>}{toast&&<div className="toast"><CircleCheck size={17}/>{toast}</div>}</div>
+const API = "http://localhost:4000/api";
+const egyptCities = [
+  "Cairo",
+  "Giza",
+  "Alexandria",
+  "New Cairo",
+  "Mansoura",
+  "Tanta",
+  "Aswan",
+  "Assiut",
+  "Luxor",
+  "Port Said",
+  "Suez",
+];
+function App() {
+  const resetToken =
+    new URLSearchParams(window.location.search).get("reset") || "";
+  const [tab, setTab] = useState("Home"),
+    [query, setQuery] = useState(""),
+    [filters, setFilters] = useState(emptyJobFilters),
+    [jobSalaryMin, setJobSalaryMin] = useState(""),
+    [salaryMin, setSalaryMin] = useState(""),
+    [selected, setSelected] = useState(null),
+    [modal, setModal] = useState(resetToken ? "auth" : ""),
+    [jobs, setJobs] = useState(initialJobs),
+    [employerJobs, setEmployerJobs] = useState([]),
+    [applications, setApplications] = useState([]),
+    [employerApps, setEmployerApps] = useState([]),
+    [toast, setToast] = useState(""),
+    [mobile, setMobile] = useState(false),
+    [accountMenuOpen, setAccountMenuOpen] = useState(false),
+    [accountModal, setAccountModal] = useState(""),
+    [uploadingCv, setUploadingCv] = useState(false),
+    [uploadError, setUploadError] = useState("");
+  const [homeScrolled, setHomeScrolled] = useState(false);
+  const [profile, setProfile] = useState(() => {
+    try {
+      if (!localStorage.getItem("Opportune-token"))
+        return { name: "", email: "", role: "candidate", skills: "" };
+      return (
+        JSON.parse(localStorage.getItem("Opportune-profile")) || {
+          name: "",
+          email: "",
+          role: "candidate",
+          skills: "",
+        }
+      );
+    } catch {
+      return { name: "", email: "", role: "candidate", skills: "" };
+    }
+  });
+  const [authMode, setAuthMode] = useState(resetToken ? "reset" : "login");
+  const [draft, setDraft] = useState({
+    title: "",
+    company: "",
+    location: "Cairo",
+    area: "",
+    workplace: "Hybrid",
+    type: "Full-time",
+    level: "Entry level",
+    salary: "",
+    desc: "",
+    requirements: "",
+  });
+  const [editingJob, setEditingJob] = useState(null);
+  const [resume, setResume] = useState(() => {
+    try {
+      return {
+        ...emptyResume,
+        ...(JSON.parse(localStorage.getItem("Opportune-profile") || "{}")
+          .resume || {}),
+      };
+    } catch {
+      return { ...emptyResume };
+    }
+  });
+  const [resumeSaved, setResumeSaved] = useState(() => {
+    try {
+      return hasSavedResume(
+        JSON.parse(localStorage.getItem("Opportune-profile") || "{}").resume,
+      );
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    fetch(`${API}/jobs`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (rows.length) setJobs(rows.map(fromApiJob));
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!profile._id || profile.role !== "employer") {
+      setEmployerJobs([]);
+      return;
+    }
+    fetch(`${API}/jobs/mine`, {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("Opportune-token")}`,
+      },
+    })
+      .then((response) => (response.ok ? response.json() : []))
+      .then((rows) => setEmployerJobs(rows.map(fromApiJob)))
+      .catch(() => setEmployerJobs([]));
+  }, [profile._id, profile.role]);
+  useEffect(() => {
+    const updateHomeNavigation = () => {
+      setHomeScrolled(tab === "Home" && window.scrollY > 40);
+    };
+    updateHomeNavigation();
+    window.addEventListener("scroll", updateHomeNavigation, { passive: true });
+    return () => window.removeEventListener("scroll", updateHomeNavigation);
+  }, [tab]);
+  useEffect(() => {
+    if (!profile._id) return;
+    fetch(API + "/users/" + profile._id, {
+      headers: {
+        Authorization: "Bearer " + localStorage.getItem("Opportune-token"),
+      },
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((user) => {
+        if (!user) return;
+        const next = {
+          ...profile,
+          ...user,
+          _id: user._id || profile._id,
+          title: user.headline || profile.title || "",
+          school: user.education || profile.school || "",
+          skills: Array.isArray(user.skills)
+            ? user.skills.join(", ")
+            : user.skills || "",
+        };
+        localStorage.setItem("Opportune-profile", JSON.stringify(next));
+        setProfile(next);
+        setResume({ ...emptyResume, ...(user.resume || {}) });
+        setResumeSaved(hasSavedResume(user.resume));
+      })
+      .catch(() => {});
+  }, [profile._id]);
+  useEffect(() => {
+    if (profile._id && profile.role === "candidate")
+      fetch(`${API}/applications`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("Opportune-token")}`,
+        },
+      })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((rows) =>
+          setApplications(
+            rows.map((a) => ({
+              _id: a._id,
+              jobId: a.job?._id,
+              title: a.job?.title || "Job",
+              company: a.job?.company || "",
+              cvFileName: a.cvFileName,
+              status:
+                {
+                  submitted: "Application sent",
+                  reviewing: "In review",
+                  interview: "Interview",
+                  rejected: "Declined",
+                  accepted: "Accepted",
+                }[a.status] || a.status,
+              date: new Date(a.createdAt).toLocaleDateString(),
+            })),
+          ),
+        )
+        .catch(() => {});
+  }, [profile._id, profile.role]);
+  useEffect(() => {
+    if (profile._id && profile.role === "employer")
+      fetch(API + "/applications", {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("Opportune-token")}`,
+        },
+      })
+        .then((r) => (r.ok ? r.json() : []))
+        .then(setEmployerApps)
+        .catch(() => {});
+  }, [profile._id, profile.role]);
+
+  const recommendedJobs = useMemo(
+    () =>
+      profile.role === "employer" ? jobs : recommendJobs(jobs, resume, profile),
+    [jobs, resume, profile],
+  );
+  const filtered = useMemo(
+    () =>
+      recommendedJobs.filter((job) =>
+        matchesJobFilters(job, filters, query, jobSalaryMin),
+      ),
+    [recommendedJobs, filters, query, jobSalaryMin],
+  );
+  const notify = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2800);
+  };
+  const openAuth = (mode = "login") => {
+    setAuthMode(mode);
+    setModal("auth");
+  };
+  function openPostJob() {
+    setEditingJob(null);
+    setDraft({
+      title: "",
+      company: profile.company || "",
+      location: "Cairo",
+      area: "",
+      workplace: "Hybrid",
+      type: "Full-time",
+      level: "Entry level",
+      salary: "",
+      desc: "",
+      requirements: "",
+    });
+    setModal("post");
+  }
+  function openEditJob(job) {
+    setEditingJob(job);
+    setDraft({
+      title: job.title || "",
+      company: job.company || "",
+      location: job.location || "Cairo",
+      area: job.area || "",
+      workplace: job.workplace || "Hybrid",
+      type: job.type || "Full-time",
+      level: job.level || "Entry level",
+      salary: job.salary || "",
+      desc: job.desc || job.description || "",
+      requirements: job.requirements || "",
+    });
+    setModal("edit-job");
+  }
+  function toggleJobFilter(group, value) {
+    setFilters((current) => ({
+      ...current,
+      [group]: current[group].includes(value)
+        ? current[group].filter((selected) => selected !== value)
+        : [...current[group], value],
+    }));
+  }
+  function clearJobFilters() {
+    setFilters(emptyJobFilters);
+    setJobSalaryMin("");
+    setQuery("");
+  }
+  function completeAuthentication(data, message) {
+    const next = {
+      ...data.user,
+      _id: data.user.id,
+      skills: Array.isArray(data.user.skills)
+        ? data.user.skills.join(", ")
+        : data.user.skills || "",
+    };
+    localStorage.setItem("Opportune-token", data.token);
+    localStorage.setItem("Opportune-profile", JSON.stringify(next));
+    setProfile(next);
+    setResume({ ...emptyResume, ...(data.user.resume || {}) });
+    setResumeSaved(hasSavedResume(data.user.resume));
+    setModal("");
+    notify(message);
+  }
+  async function authenticate(form) {
+    const endpoint =
+      form.mode === "signup" ? "/users/register" : "/users/login";
+    const response = await fetch(API + endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not authenticate");
+    completeAuthentication(
+      data,
+      form.mode === "signup"
+        ? "Account created. Welcome to Opportune!"
+        : "You are signed in.",
+    );
+  }
+  async function googleAuthenticate(credential, details) {
+    const response = await fetch(API + "/users/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential, ...details }),
+    });
+    const data = await response.json();
+    if (!response.ok)
+      throw new Error(data.error || "Could not sign in with Google");
+    completeAuthentication(data, "You are signed in with Google.");
+  }
+  async function changeAccountRole(role, company) {
+    const response = await fetch(`${API}/users/${profile._id}/role`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("Opportune-token")}`,
+      },
+      body: JSON.stringify({ role, company }),
+    });
+    const data = await response.json();
+    if (!response.ok)
+      throw new Error(data.error || "Could not change your account type.");
+    localStorage.setItem("Opportune-token", data.token);
+    const user = data.user;
+    const next = {
+      ...profile,
+      ...user,
+      _id: user.id || profile._id,
+      title: user.title || "",
+      school: user.school || "",
+      skills: Array.isArray(user.skills) ? user.skills.join(", ") : "",
+    };
+    localStorage.setItem("Opportune-profile", JSON.stringify(next));
+    setProfile(next);
+    setResume({ ...emptyResume, ...(user.resume || profile.resume || {}) });
+    setResumeSaved(hasSavedResume(user.resume || profile.resume));
+    setTab(role === "employer" ? "Hiring dashboard" : "Find a job");
+    notify(
+      role === "employer"
+        ? "Account switched to employer. Your hiring dashboard is ready."
+        : "Account switched to employee / job seeker.",
+    );
+  }
+  async function requestPasswordReset(email) {
+    const response = await fetch(API + "/users/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const data = await response.json();
+    if (!response.ok)
+      throw new Error(data.error || "Could not send a reset link");
+    return data;
+  }
+  async function resetPassword(token, password) {
+    const response = await fetch(API + "/users/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, password }),
+    });
+    const data = await response.json();
+    if (!response.ok)
+      throw new Error(data.error || "Could not reset your password");
+    window.history.replaceState({}, "", window.location.pathname);
+    setModal("");
+    setAuthMode("login");
+    notify(data.message || "Your password has been updated.");
+  }
+  async function apply(job) {
+    if (!localStorage.getItem("Opportune-token")) {
+      openAuth("login");
+      setSelected(null);
+      return;
+    }
+    if (profile.role !== "candidate") {
+      notify("Sign in with a candidate account to apply");
+      setSelected(null);
+      return;
+    }
+    if (!hasSavedResume(profile.resume) || !resumeSaved) {
+      notify("Save a complete resume before applying.");
+      setSelected(null);
+      setTab("My resume");
+      return;
+    }
+    if (applications.some((a) => a.jobId === job.id)) {
+      notify("You already applied to this role");
+      setSelected(null);
+      return;
+    }
+    try {
+      if (job._id) {
+        const response = await fetch(`${API}/applications`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("Opportune-token")}`,
+          },
+          body: JSON.stringify({
+            job: job._id,
+            resumeSnapshot: profile.resume,
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok)
+          throw new Error(result.error || "Could not submit application");
+      }
+      setApplications([
+        {
+          jobId: job.id,
+          title: job.title,
+          company: job.company,
+          status: "Application sent",
+          date: "Just now",
+        },
+        ...applications,
+      ]);
+      notify("Application sent! Good luck 🎉");
+    } catch (e) {
+      notify(e.message || "Could not reach the application service");
+    }
+    setSelected(null);
+  }
+  async function applyWithCv(job, file) {
+    setUploadError("");
+    const reportCvError = (message) => {
+      setUploadError(message);
+      notify(message);
+    };
+    if (!localStorage.getItem("Opportune-token")) {
+      openAuth("login");
+      notify("Sign in to upload a CV and apply.");
+      return;
+    }
+    if (profile.role !== "candidate") {
+      reportCvError("Sign in with a candidate account to apply.");
+      return;
+    }
+    if (!job._id) {
+      reportCvError(
+        "This sample listing is not connected to an employer yet. Choose a published role to upload your CV.",
+      );
+      return;
+    }
+    if (applications.some((a) => a.jobId === job.id)) {
+      reportCvError("You already applied to this role.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      reportCvError("Your CV must be 5 MB or smaller.");
+      return;
+    }
+    const mimeByExtension = {
+      pdf: "application/pdf",
+      doc: "application/msword",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    };
+    const extension = file.name.split(".").pop().toLowerCase();
+    const mimeType = mimeByExtension[extension];
+    if (!mimeType) {
+      reportCvError("Choose a PDF, DOC, or DOCX file.");
+      return;
+    }
+    setUploadingCv(true);
+    try {
+      const response = await fetch(`${API}/applications/${job._id}/upload-cv`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("Opportune-token")}`,
+          "Content-Type": mimeType,
+          "X-CV-Filename": encodeURIComponent(file.name),
+        },
+        body: file,
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error || "Could not upload your CV");
+      setApplications((prev) => [
+        {
+          jobId: job.id,
+          title: job.title,
+          company: job.company,
+          status: "Application sent",
+          date: "Just now",
+          cvFileName: result.cvFileName,
+        },
+        ...prev,
+      ]);
+      notify("CV uploaded and application sent!");
+      setSelected(null);
+    } catch (error) {
+      reportCvError(error.message || "Could not reach the application service");
+    } finally {
+      setUploadingCv(false);
+    }
+  }
+  async function downloadCv(application) {
+    try {
+      const response = await fetch(
+        `${API}/applications/${application._id}/cv`,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("Opportune-token")}`,
+          },
+        },
+      );
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Could not download CV");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = application.cvFileName || "candidate-cv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      notify(error.message || "Could not download CV");
+    }
+  }
+  async function publish(e) {
+    e.preventDefault();
+    if (!localStorage.getItem("Opportune-token")) {
+      openAuth("login");
+      return;
+    }
+    if (profile.role !== "employer") {
+      notify("Sign in with an employer account to post a job");
+      return;
+    }
+    const payload = {
+      title: draft.title,
+      company: draft.company || profile.company,
+      location: draft.location,
+      area: draft.area,
+      workplace: draft.workplace,
+      type: draft.type,
+      level: draft.level,
+      salary: draft.salary,
+      description: draft.desc,
+      requirements: draft.requirements,
+    };
+    const isEditing = Boolean(editingJob);
+    try {
+      const response = await fetch(
+        isEditing ? `${API}/jobs/${editingJob.id}` : `${API}/jobs`,
+        {
+          method: isEditing ? "PATCH" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("Opportune-token")}`,
+        },
+        body: JSON.stringify(payload),
+        },
+      );
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(
+          result.error ||
+            (isEditing ? "Could not update this job" : "Could not publish this job"),
+        );
+      const savedJob = fromApiJob(result);
+      if (isEditing) {
+        setJobs((prev) =>
+          prev.map((job) => (job.id === savedJob.id ? savedJob : job)),
+        );
+        setEmployerJobs((prev) =>
+          prev.map((job) => (job.id === savedJob.id ? savedJob : job)),
+        );
+      } else {
+        setJobs((prev) => [savedJob, ...prev]);
+        setEmployerJobs((prev) => [savedJob, ...prev]);
+      }
+      setModal("");
+      setEditingJob(null);
+      notify(isEditing ? "Your job posting was updated." : "Your job is live!");
+    } catch (error) {
+      notify(
+        error.message ||
+          (isEditing ? "Could not update this job" : "Could not publish this job"),
+      );
+    }
+  }
+  async function deleteJob(job) {
+    try {
+      const response = await fetch(`${API}/jobs/${job.id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("Opportune-token")}`,
+        },
+      });
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error || "Could not remove this job posting");
+      }
+      setEmployerJobs((prev) => prev.filter((item) => item.id !== job.id));
+      setJobs((prev) => prev.filter((item) => item.id !== job.id));
+    } catch (error) {
+      notify(error.message || "Could not remove this job posting");
+    }
+  }
+  async function changeJobStatus(job, status) {
+    try {
+      const response = await fetch(`${API}/jobs/${job.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("Opportune-token")}`,
+        },
+        body: JSON.stringify({ status }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error || "Could not update this posting");
+      const updatedJob = fromApiJob(result);
+      setEmployerJobs((prev) =>
+        prev.map((item) => (item.id === job.id ? updatedJob : item)),
+      );
+      setJobs((prev) =>
+        status === "open"
+          ? [updatedJob, ...prev.filter((item) => item.id !== job.id)]
+          : prev.filter((item) => item.id !== job.id),
+      );
+      notify(status === "open" ? "Job posting is live again." : "Job posting marked as over.");
+    } catch (error) {
+      notify(error.message || "Could not update this posting");
+    }
+  }
+  async function changeAppStatus(id, status) {
+    try {
+      const r = await fetch(API + "/applications/" + id, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("Opportune-token")}`,
+        },
+        body: JSON.stringify({ status }),
+      });
+      if (!r.ok) throw new Error();
+      setEmployerApps((prev) =>
+        prev.map((a) => (a._id === id ? { ...a, status } : a)),
+      );
+      notify("Applicant status updated");
+    } catch {
+      notify("Could not update the application");
+    }
+  }
+  function pdf(template) {
+    createResumePdf(resume, template);
+    notify("Resume PDF downloaded");
+  }
+  function logout() {
+    localStorage.removeItem("Opportune-token");
+    localStorage.removeItem("Opportune-profile");
+    setProfile({ name: "", email: "", role: "candidate", skills: "" });
+    setResume({ ...emptyResume });
+    setResumeSaved(false);
+    setApplications([]);
+    setEmployerApps([]);
+    setAccountMenuOpen(false);
+    setAccountModal("");
+    notify("You are signed out");
+  }
+  async function saveResume() {
+    if (!profile._id) {
+      openAuth("login");
+      return;
+    }
+    if (!isResumeReady(resume)) {
+      notify("Add your name, email, education, and skills first.");
+      return;
+    }
+    const response = await fetch(API + "/users/" + profile._id, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + localStorage.getItem("Opportune-token"),
+      },
+      body: JSON.stringify({
+        name: resume.name,
+        headline: resume.title,
+        location: resume.location,
+        education: resume.education,
+        skills: resume.skills
+          .split(",")
+          .map((skill) => skill.trim())
+          .filter(Boolean),
+        resume: { ...resume, savedAt: new Date().toISOString() },
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok)
+      throw new Error(data.error || "Could not save your resume");
+    const next = {
+      ...profile,
+      ...data,
+      _id: profile._id,
+      title: data.headline || resume.title,
+      school: data.education || resume.education,
+      skills: Array.isArray(data.skills)
+        ? data.skills.join(", ")
+        : data.skills || "",
+    };
+    localStorage.setItem("Opportune-profile", JSON.stringify(next));
+    setProfile(next);
+    setResume({ ...emptyResume, ...(data.resume || resume) });
+    setResumeSaved(hasSavedResume(data.resume || resume));
+    notify("Resume saved to your account.");
+  }
+  async function saveAccountDetails(details) {
+    const nextResume =
+      profile.role === "candidate"
+        ? {
+            ...(profile.resume || {}),
+            name: details.name || "",
+            title: details.headline || "",
+            location: details.location || "",
+            education: details.education || "",
+            skills: Array.isArray(details.skills)
+              ? details.skills.join(", ")
+              : details.skills || "",
+            ...(hasSavedResume(profile.resume)
+              ? { savedAt: new Date().toISOString() }
+              : {}),
+          }
+        : profile.resume;
+    const payload = {
+      ...details,
+      ...(profile.role === "candidate" ? { resume: nextResume } : {}),
+    };
+    const response = await fetch(API + "/users/" + profile._id, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + localStorage.getItem("Opportune-token"),
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok)
+      throw new Error(data.error || "Could not save your profile");
+    const next = {
+      ...profile,
+      ...data,
+      _id: profile._id,
+      title: data.headline || "",
+      school: data.education || "",
+      skills: Array.isArray(data.skills)
+        ? data.skills.join(", ")
+        : data.skills || "",
+      resume: data.resume || nextResume,
+    };
+    localStorage.setItem("Opportune-profile", JSON.stringify(next));
+    setProfile(next);
+    if (profile.role === "candidate") {
+      setResume({ ...emptyResume, ...next.resume });
+      setResumeSaved(hasSavedResume(next.resume));
+    }
+    notify("Profile details saved.");
+  }
+  async function updateAccountPassword(passwords) {
+    const response = await fetch(API + "/users/" + profile._id + "/password", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + localStorage.getItem("Opportune-token"),
+      },
+      body: JSON.stringify(passwords),
+    });
+    const data = await response.json();
+    if (!response.ok)
+      throw new Error(data.error || "Could not change your password");
+    notify(data.message || "Password updated.");
+  }
+  const change = (key, value) => {
+    setResume((current) => ({ ...current, [key]: value }));
+    setResumeSaved(false);
+  };
+  return (
+    <div
+      className={`app-shell ${tab === "Home" ? "public-page" : ""} ${tab === "Home" && homeScrolled ? "scrolled" : ""} ${tab === "Find a job" ? "find-jobs-page" : ""}`}
+    >
+      <aside className={`sidebar ${mobile ? "show" : ""}`}>
+        <a className="brand" onClick={() => setTab("Home")}>
+          <img
+            className="brand-logo"
+            src={siteLogo}
+            alt="Opportune — Rise. Achieve. Succeed."
+          />
+        </a>
+        <button
+          className={`nav-item ${tab === "Home" ? "active" : ""}`}
+          onClick={() => {
+            setTab("Home");
+            setMobile(false);
+          }}
+        >
+          Home
+        </button>
+        <button
+          className={`nav-item ${tab === "Find a job" ? "active" : ""}`}
+          onClick={() => {
+            setTab("Find a job");
+            setMobile(false);
+          }}
+        >
+          <Search size={17} /> Find a job
+        </button>
+        <form
+          className="nav-search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setTab("Find a job");
+            setMobile(false);
+          }}
+        >
+          <Search size={16} aria-hidden="true" />
+          <input
+            aria-label="Search jobs and companies"
+            placeholder="Search jobs, companies…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <button type="submit" aria-label="Search">
+            <ArrowRight size={15} />
+          </button>
+        </form>
+        {!profile._id && (
+          <button
+            className="nav-item company-nav"
+            onClick={() => openAuth("signup")}
+          >
+            For companies
+          </button>
+        )}
+        {profile._id && profile.role === "candidate" && (
+          <>
+            <button
+              className={`nav-item ${tab === "Applications" ? "active" : ""}`}
+              onClick={() => {
+                setTab("Applications");
+                setMobile(false);
+              }}
+            >
+              <Send size={17} /> My applications{" "}
+              <span className="nav-count">{applications.length}</span>
+            </button>
+            <button
+              className={`nav-item ${tab === "My resume" ? "active" : ""}`}
+              onClick={() => {
+                setTab("My resume");
+                setMobile(false);
+              }}
+            >
+              <FileText size={17} /> My resume
+            </button>
+          </>
+        )}
+        {profile._id && profile.role === "employer" && (
+          <>
+            <button
+              className={`nav-item ${tab === "Hiring dashboard" ? "active" : ""}`}
+              onClick={() => {
+                setTab("Hiring dashboard");
+                setMobile(false);
+              }}
+            >
+              <LayoutDashboard size={17} /> Hiring dashboard
+            </button>
+            <button
+              className="nav-item"
+              onClick={() => {
+                openPostJob();
+                setMobile(false);
+              }}
+            >
+              <Plus size={17} /> Post a job
+            </button>
+          </>
+        )}
+        <div className="sidebar-bottom">
+          <div className="help-card">
+            <div className="help-icon">
+              <BriefcaseBusiness size={16} />
+            </div>
+            <b>
+              {profile.role === "employer"
+                ? "Find your next great hire."
+                : "Your first job is closer."}
+            </b>
+            <p>
+              {profile.role === "employer"
+                ? "Post a role and meet your next teammate."
+                : "Build a resume that reflects your strengths."}
+            </p>
+            <button
+              onClick={() =>
+                profile.role === "employer"
+                  ? openPostJob()
+                  : setTab("My resume")
+              }
+            >
+              {profile.role === "employer" ? "Post a job" : "Build your resume"}{" "}
+              <ArrowRight size={14} />
+            </button>
+          </div>
+        </div>
+      </aside>
+      <main className="main-area">
+        <header className="topbar">
+          <button className="mobile-menu" onClick={() => setMobile(!mobile)}>
+            <Menu />
+          </button>
+          <div className="top-actions">
+            <button
+              className="top-user"
+              aria-label={profile._id ? "Account menu" : "Sign in"}
+              aria-expanded={profile._id ? accountMenuOpen : undefined}
+              onClick={() =>
+                profile._id
+                  ? setAccountMenuOpen(!accountMenuOpen)
+                  : openAuth("login")
+              }
+            >
+              {profile._id ? (
+                <>
+                  <div className="avatar small">
+                    {(profile.name || "U")
+                      .split(/\s+/)
+                      .map((x) => x[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </div>
+                  <span>{profile.name}</span>
+                  <ChevronDown size={15} />
+                </>
+              ) : (
+                "Sign in"
+              )}
+            </button>
+            {profile._id && accountMenuOpen && (
+              <>
+                <button
+                  type="button"
+                  className="account-menu-dismiss"
+                  aria-label="Close account menu"
+                  onClick={() => setAccountMenuOpen(false)}
+                />
+                <div className="account-menu" role="menu">
+                  <div className="account-menu-heading">
+                    <b>{profile.name}</b>
+                    <small>{profile.email}</small>
+                  </div>
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setAccountModal("settings");
+                    }}
+                  >
+                    Settings
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setAccountModal("details");
+                    }}
+                  >
+                    Edit details
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setAccountModal("password");
+                    }}
+                  >
+                    Change password
+                  </button>
+                  <button
+                    role="menuitem"
+                    className="account-signout"
+                    onClick={logout}
+                  >
+                    Sign out
+                  </button>
+                </div>
+              </>
+            )}
+            {!profile._id && (
+              <button
+                className="get-started-button"
+                onClick={() => openAuth("signup")}
+              >
+                Get started
+              </button>
+            )}
+          </div>
+        </header>
+        <div className="content">
+          {tab === "Home" && (
+            <HomePage
+              latestJobs={recommendedJobs.slice(0, 4)}
+              onFindJobs={(term = "") => {
+                setQuery(term);
+                setTab("Find a job");
+                setMobile(false);
+              }}
+              onGetStarted={() =>
+                profile._id
+                  ? setTab(
+                      profile.role === "employer"
+                        ? "Hiring dashboard"
+                        : "Applications",
+                    )
+                  : openAuth("signup")
+              }
+            />
+          )}{" "}
+          {tab === "Find a job" && (
+            <FindJobsPage
+              profile={profile}
+              recommendedJobs={recommendedJobs}
+              filtered={filtered}
+              query={query}
+              setQuery={setQuery}
+              filters={filters}
+              toggleJobFilter={toggleJobFilter}
+              clearJobFilters={clearJobFilters}
+              jobSalaryMin={jobSalaryMin}
+              setJobSalaryMin={setJobSalaryMin}
+              resumeSaved={resumeSaved}
+              apply={apply}
+              applyWithCv={applyWithCv}
+              setSelected={setSelected}
+              notify={notify}
+              openAuth={openAuth}
+            />
+          )}
+          {tab === "My resume" && (
+            <ResumePage
+              resume={resume}
+              change={change}
+              pdf={pdf}
+              onSignIn={() => openAuth("login")}
+              signedIn={!!localStorage.getItem("Opportune-token")}
+              onSaveResume={saveResume}
+              resumeSaved={resumeSaved}
+              canSaveResume={isResumeReady(resume)}
+            />
+          )}
+          {tab === "Applications" && (
+            <ApplicationsPage
+              applications={applications}
+              jobs={jobs}
+              setSelected={setSelected}
+              onBrowseJobs={() => setTab("Find a job")}
+            />
+          )}
+          {tab === "Hiring dashboard" && (
+            <HiringDashboardPage
+              jobs={employerJobs}
+              employerApps={employerApps}
+              salaryMin={salaryMin}
+              setSalaryMin={setSalaryMin}
+              onPostJob={openPostJob}
+              onEditJob={openEditJob}
+              onDeleteJob={deleteJob}
+              onChangeJobStatus={changeJobStatus}
+              onSelectJob={setSelected}
+              onChangeStatus={changeAppStatus}
+              onDownloadCv={downloadCv}
+            />
+          )}
+        </div>
+        <footer className="footer">
+          <span className="footer-brand">
+            <img
+              className="footer-logo"
+              src={siteLogo}
+              alt="Opportune — Rise. Achieve. Succeed."
+            />
+            <span>
+              © 2026 Opportune<span className="brand-dot">.</span> Made for the
+              next generation.
+            </span>
+          </span>
+        </footer>
+      </main>
+      {selected && (
+        <div className="modal-backdrop" onClick={() => setSelected(null)}>
+          <div
+            className="job-detail modal-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button className="modal-close" onClick={() => setSelected(null)}>
+              <X size={19} />
+            </button>
+            <div className={`company-logo large ${selected.tone}`}>
+              {selected.logo}
+            </div>
+            <div className="detail-company">
+              {selected.company} <span className="verified">✓</span>
+            </div>
+            <h2>{selected.title}</h2>
+            <div className="detail-meta">
+              <span>
+                <MapPin size={15} />
+                {selected.location}
+              </span>
+              <span>
+                <BriefcaseBusiness size={15} />
+                {selected.type}
+              </span>
+              <span>
+                <Globe2 size={15} />
+                {selected.workplace || "Hybrid"}
+              </span>
+              {selected.salary && (
+                <span>
+                  <CircleDollarSign size={15} />
+                  {selected.salary}
+                </span>
+              )}
+            </div>
+            <span className="tag match">{selected.level}</span>
+            <h3>Job description</h3>
+            <p>{selected.desc}</p>
+            {selected.requirements && (
+              <>
+                <h3>Job requirements</h3>
+                <p>{selected.requirements}</p>
+              </>
+            )}
+            <div className="detail-perks">
+              <span>
+                <CheckCircle2 size={15} /> Verified employer
+              </span>
+            </div>
+            {!profile._id ? (
+              <button
+                className="search-button full"
+                onClick={() => openAuth("login")}
+              >
+                Sign in to apply <ArrowUpRight size={17} />
+              </button>
+            ) : profile.role !== "candidate" ? (
+              <p className="upload-error">
+                Applications are available to candidate accounts.
+              </p>
+            ) : (
+              <div className="application-methods">
+                <h3>Apply your way</h3>
+                <button
+                  className="search-button full"
+                  disabled={uploadingCv}
+                  onClick={() => apply(selected)}
+                >
+                  <FileText size={17} />
+                  {resumeSaved
+                    ? "Quick apply with saved resume"
+                    : "Save a resume on your profile to use Quick Apply"}
+                </button>
+                <label
+                  className={`upload-cv-button ${uploadingCv ? "is-uploading" : ""}`}
+                >
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    disabled={uploadingCv}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) applyWithCv(selected, file);
+                      event.target.value = "";
+                    }}
+                  />
+                  <Upload size={17} />
+                  {uploadingCv ? "Uploading CV…" : "Upload a CV and apply"}
+                </label>
+                <small>
+                  PDF, DOC, or DOCX · Up to 5 MB. Your CV will be shared with{" "}
+                  {selected.company}.
+                </small>
+                {uploadError && (
+                  <p className="upload-error" role="alert">
+                    {uploadError}
+                  </p>
+                )}
+              </div>
+            )}
+            <small className="detail-footnote">
+              Your application will appear in your application tracker.
+            </small>
+          </div>
+        </div>
+      )}
+      {(modal === "post" || modal === "edit-job") && (
+        <div className="modal-backdrop" onClick={() => setModal("")}>
+          <form
+            className="modal-card post-modal"
+            onSubmit={publish}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="modal-close"
+              onClick={() => setModal("")}
+            >
+              <X size={19} />
+            </button>
+            <h2>{editingJob ? "Edit job posting" : "Post a new role"}</h2>
+            <p>Be clear and honest. The right person is looking.</p>
+            <label className="form-label">
+              Job title
+              <input
+                required
+                placeholder="e.g. Junior Product Designer"
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+              />
+            </label>
+            <div className="form-row">
+              <label className="form-label">
+                Company
+                <input
+                  required
+                  placeholder="Company name"
+                  value={draft.company}
+                  onChange={(e) =>
+                    setDraft({ ...draft, company: e.target.value })
+                  }
+                />
+              </label>
+              <label className="form-label">
+                City
+                <select
+                  required
+                  value={draft.location}
+                  onChange={(e) =>
+                    setDraft({ ...draft, location: e.target.value })
+                  }
+                >
+                  {egyptCities.map((city) => (
+                    <option key={city}>{city}</option>
+                  ))}
+                  <option value="Remote">Remote / anywhere</option>
+                </select>
+              </label>
+            </div>
+            <label className="form-label">
+              Area (optional)
+              <input
+                placeholder="e.g. Maadi, Nasr City, or Heliopolis"
+                value={draft.area}
+                onChange={(e) => setDraft({ ...draft, area: e.target.value })}
+              />
+            </label>
+            <div className="form-row">
+              <label className="form-label">
+                Workplace
+                <select
+                  required
+                  value={draft.workplace}
+                  onChange={(e) =>
+                    setDraft({ ...draft, workplace: e.target.value })
+                  }
+                >
+                  <option>Remote</option>
+                  <option>On-site</option>
+                  <option>Hybrid</option>
+                </select>
+              </label>
+              <label className="form-label">
+                Job type
+                <select
+                  value={draft.type}
+                  onChange={(e) => setDraft({ ...draft, type: e.target.value })}
+                >
+                  <option>Full-time</option>
+                  <option>Part-time</option>
+                  <option>Internship</option>
+                  <option>Contract</option>
+                </select>
+              </label>
+              <label className="form-label">
+                Career level
+                <select
+                  value={draft.level}
+                  onChange={(e) => setDraft({ ...draft, level: e.target.value })}
+                >
+                  <option>Internship</option>
+                  <option>Entry level</option>
+                  <option>Junior</option>
+                  <option>Mid-level</option>
+                  <option>Senior</option>
+                  <option>Lead / Manager</option>
+                </select>
+              </label>
+              <label className="form-label">
+                Salary range
+                <input
+                  placeholder="e.g. EGP 18k – 26k"
+                  value={draft.salary}
+                  onChange={(e) =>
+                    setDraft({ ...draft, salary: e.target.value })
+                  }
+                />
+              </label>
+            </div>
+            <label className="form-label">
+              Job description
+              <textarea
+                required
+                rows="4"
+                placeholder="Describe the role, responsibilities, and what the person will work on."
+                value={draft.desc}
+                onChange={(e) => setDraft({ ...draft, desc: e.target.value })}
+              />
+            </label>
+            <label className="form-label">
+              Job requirements
+              <textarea
+                required
+                rows="4"
+                placeholder="List the skills, education, and experience needed."
+                value={draft.requirements}
+                onChange={(e) =>
+                  setDraft({ ...draft, requirements: e.target.value })
+                }
+              />
+            </label>
+            <button className="search-button full" type="submit">
+              {editingJob ? "Save changes" : "Publish job"} <ArrowUpRight size={16} />
+            </button>
+          </form>
+        </div>
+      )}
+      {modal === "auth" && (
+        <AuthModal
+          key={authMode}
+          initialMode={authMode}
+          resetToken={resetToken}
+          onClose={() => setModal("")}
+          onAuthenticate={authenticate}
+          onGoogleAuthenticate={googleAuthenticate}
+          onForgotPassword={requestPasswordReset}
+          onResetPassword={resetPassword}
+        />
+      )}
+      {accountModal && (
+        <AccountModal
+          initialMode={accountModal}
+          profile={profile}
+          onClose={() => setAccountModal("")}
+          onSaveDetails={saveAccountDetails}
+          onChangePassword={updateAccountPassword}
+          onChangeRole={changeAccountRole}
+        />
+      )}
+      {toast && (
+        <div className="toast">
+          <CircleCheck size={17} />
+          {toast}
+        </div>
+      )}
+    </div>
+  );
 }
-function EyeIcon(){return <Search size={15}/>}
-
-createRoot(document.getElementById('root')).render(<App/>);
-
-
-
-
-
-
-
+createRoot(document.getElementById("root")).render(<App />);

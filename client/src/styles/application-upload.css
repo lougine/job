@@ -1,0 +1,87 @@
+.application-methods {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid #e2e9f2;
+  border-radius: 16px;
+  background: #f7faff;
+}
+
+.application-methods h3 {
+  margin: 0 0 2px;
+  color: #172b4d;
+  font-size: 16px;
+}
+
+.application-methods .search-button {
+  justify-content: center;
+}
+
+.application-methods .search-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.upload-cv-button,
+.download-cv-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  border: 1px solid #1749c7;
+  border-radius: 10px;
+  background: #fff;
+  color: #1749c7;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.upload-cv-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.upload-cv-button:focus-within,
+.download-cv-button:focus-visible {
+  outline: 3px solid #9db9ff;
+  outline-offset: 2px;
+}
+
+.upload-cv-button.is-uploading {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.application-methods > small {
+  color: #64748b;
+  text-align: center;
+}
+
+.upload-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.download-cv-button {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .application-methods {
+    padding: 14px;
+  }
+  .download-cv-button {
+    flex: 0 0 auto;
+  }
+}
