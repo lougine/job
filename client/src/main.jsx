@@ -36,6 +36,16 @@ import "./styles/app.css";
 import "./styles/application-upload.css";
 
 const API = import.meta.env.VITE_API_URL || "/api";
+async function readApiResponse(response) {
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    await response.text();
+    throw new Error(
+      "The server returned an unexpected response. Please try again in a moment.",
+    );
+  }
+  return response.json();
+}
 const egyptCities = [
   "Cairo",
   "Giza",
@@ -308,7 +318,7 @@ function App() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),
     });
-    const data = await response.json();
+    const data = await readApiResponse(response);
     if (!response.ok) throw new Error(data.error || "Could not authenticate");
     completeAuthentication(
       data,
@@ -323,7 +333,7 @@ function App() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ credential, ...details }),
     });
-    const data = await response.json();
+    const data = await readApiResponse(response);
     if (!response.ok)
       throw new Error(data.error || "Could not sign in with Google");
     completeAuthentication(data, "You are signed in with Google.");

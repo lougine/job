@@ -15,7 +15,7 @@ Requires Node.js 20.19+ or 22.12+, npm, and MongoDB.
 3. Set `MONGODB_URI`, `AUTH_SECRET`, and matching Google client IDs (`GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID`).
 4. In separate terminals, run `npm run api` and `npm run dev`.
 
-Run the core tests with `npm test`.
+Run the automated tests with `npm test`.
 
 ## Email
 
