@@ -35,7 +35,7 @@ import siteLogo from "./assets/logo.png";
 import "./styles/app.css";
 import "./styles/application-upload.css";
 
-const API = "http://localhost:4000/api";
+const API = import.meta.env.VITE_API_URL || "/api";
 const egyptCities = [
   "Cairo",
   "Giza",
